@@ -1,0 +1,10 @@
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+.build/
+.swiftpm/
+Packages/HealthCore/.build/
+Packages/HealthCore/.swiftpm/
+# macOS
+.DS_Store

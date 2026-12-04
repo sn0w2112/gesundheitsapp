@@ -17,11 +17,25 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     /// Anzahl der Antworten mit 401, bevor Daten kommen.
     var unauthorizedResponses = 0
 
-    var requests: [URLRequest] { lock.lock(); defer { lock.unlock() }; return _requests }
-    var tokenRequestCount: Int { lock.lock(); defer { lock.unlock() }; return tokenCalls }
+    var requests: [URLRequest] { locked { _requests } }
+    var tokenRequestCount: Int { locked { tokenCalls } }
+
+    /// Synchron, damit NSLock nicht aus einem async-Kontext aufgerufen wird (Swift 6).
+    private func locked<T>(_ work: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return work()
+    }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (status, body) = respond(to: request)
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        return (Data(body.utf8), response)
+    }
+
+    private func respond(to request: URLRequest) -> (Int, String) {
         lock.lock()
+        defer { lock.unlock() }
         _requests.append(request)
         let url = request.url!
         let pathAndQuery = url.path + (url.query.map { "?" + $0 } ?? "")
@@ -38,9 +52,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             status = route.1
             body = route.2
         }
-        lock.unlock()
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
-        return (Data(body.utf8), response)
+        return (status, body)
     }
 }
 

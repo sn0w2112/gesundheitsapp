@@ -199,7 +199,8 @@ final class NutritionTests: XCTestCase {
 
     private let csv = """
     code;name;kcal;protein;carbs;fat;fiber
-    C133000;Haferflocken;370;13.5;58.7;7.0;10.0
+    C133000;Hafer Flocken;370;13.5;58.7;7.0;10.0
+    D701600;Haferflockenplätzchen;448;8.67;51.8;21.87;4.75
     M111000;Kuhmilch, Vollmilch, 3,5 % Fett;64;3.3;4.7;3.6;0
     U521100;Hähnchen Brustfilet, roh;104;23.6;0;1.0;
     X000001;Ohne Werte;;;;;
@@ -207,7 +208,7 @@ final class NutritionTests: XCTestCase {
 
     func testBLSParsesCSV() {
         let db = BLSDatabase(csv: csv)
-        XCTAssertEqual(db.foods.count, 3, "Zeile ohne kcal wird übersprungen")
+        XCTAssertEqual(db.foods.count, 4, "Zeile ohne kcal wird übersprungen")
         let chicken = db.food(blsCode: "U521100")
         XCTAssertEqual(chicken?.per100g.proteinG, 23.6)
         XCTAssertNil(chicken?.per100g.fiberG)
@@ -220,7 +221,8 @@ final class NutritionTests: XCTestCase {
         XCTAssertEqual(db.search("HÄHNCHEN roh").count, 1)
         XCTAssertEqual(db.match(name: "Milch")?.name, "Kuhmilch, Vollmilch, 3,5 % Fett")
         XCTAssertTrue(db.search("   ").isEmpty)
-        XCTAssertEqual(db.resolve(name: "irgendwas", blsCode: "C133000")?.name, "Haferflocken")
+        XCTAssertEqual(db.resolve(name: "irgendwas", blsCode: "C133000")?.name, "Hafer Flocken")
+        XCTAssertEqual(db.search("Haferflocken").map(\.name), ["Hafer Flocken", "Haferflockenplätzchen"], "Zusammengeschrieben findet getrennt, Grundlebensmittel zuerst")
     }
 
     // MARK: Open Food Facts

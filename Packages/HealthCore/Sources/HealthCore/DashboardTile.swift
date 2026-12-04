@@ -14,7 +14,7 @@ public enum TileStatus: Sendable, Equatable {
 }
 
 public enum TileKind: String, Sendable, CaseIterable, Codable {
-    case readiness, sleep, hrv, restingHeartRate, steps, trainer, weight, hydration, noJuice, trainingLoad, loadFocus
+    case readiness, sleep, hrv, restingHeartRate, steps, trainer, weight, hydration, noJuice, trainingLoad, loadFocus, nutrition
 }
 
 /// Ausführliche Begründung einer Kachel („Warum?“): einzelne Prüfungen, Hinweise und Quellen.

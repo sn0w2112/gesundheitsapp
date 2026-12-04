@@ -213,3 +213,53 @@ public struct TrialPlan: Sendable, Equatable, Codable, Identifiable {
 
     public static let sources = "Swann et al. 2023, Health Psychol Rev 17:211–226 · Swann et al. 2025, Health Psychol Rev 19:344–367 · Gollwitzer & Sheeran 2006, Adv Exp Soc Psychol 38:69–119"
 }
+
+// MARK: - Probier-Ziele abhaken (abends im Journal)
+
+/// Abendliche Antwort „Plan heute umgesetzt?“ zu einem Wenn-dann-Plan.
+public struct TrialCheck: Sendable, Equatable {
+    public var planId: UUID
+    /// Tagesbeginn.
+    public var day: Date
+    public var done: Bool
+
+    public init(planId: UUID, day: Date, done: Bool) {
+        self.planId = planId
+        self.day = day
+        self.done = done
+    }
+}
+
+/// Umsetzung eines Plans in der Probezeit (bis heute bzw. bis zum Ende der Probezeit).
+public struct TrialAdherence: Sendable, Equatable {
+    public var daysElapsed: Int
+    public var done: Int
+    public var answered: Int
+
+    public var quote: Double? { answered > 0 ? Double(done) / Double(answered) : nil }
+
+    public var text: String {
+        guard answered > 0 else { return "Noch nicht abgehakt" }
+        let open = daysElapsed - answered
+        return "Umgesetzt an \(done) von \(answered) erfassten Tagen" + (open > 0 ? " (\(open) ohne Eintrag)" : "")
+    }
+}
+
+extension TrialPlan {
+    /// Im Journal abfragen? Nur laufende Pläne, ab ihrem Starttag.
+    public func asksInJournal(on day: Date, calendar: Calendar = .germanWeek) -> Bool {
+        status == .active && calendar.startOfDay(for: day) >= calendar.startOfDay(for: startDate)
+    }
+
+    public func adherence(_ checks: [TrialCheck], on today: Date, calendar: Calendar = .germanWeek) -> TrialAdherence {
+        let start = calendar.startOfDay(for: startDate)
+        let lastDay = min(calendar.startOfDay(for: today),
+                          calendar.date(byAdding: .day, value: -1, to: reviewDate(calendar: calendar)) ?? today)
+        let elapsed = max((calendar.dateComponents([.day], from: start, to: lastDay).day ?? -1) + 1, 0)
+        let relevant = checks.filter {
+            let day = calendar.startOfDay(for: $0.day)
+            return $0.planId == id && day >= start && day <= lastDay
+        }
+        return TrialAdherence(daysElapsed: elapsed, done: relevant.filter(\.done).count, answered: relevant.count)
+    }
+}

@@ -107,7 +107,7 @@ Die Zielwerte des Dashboards kommen jetzt aus diesen Zielen; abgeschaltete Gewoh
 | 1 Gewicht | Start, Ziel, optional Zieltermin → nötiges Tempo, geprüft gegen 0,5–1 % KG/Woche (Helms et al. 2014) |
 | 2 Pflicht-Gewohnheiten | Schlaf Ø, Schritte Ø, Rollentrainer/Woche, Trinkmenge, Kein Saft – je an/aus |
 | 3 optional | Leistungsziel (FTP, 5 km, eigenes → 1 Qualitätseinheit/Woche) oder Event (→ Wettkampfmodus); sonst Gesundheitsmodus |
-| Probier-Ziele | Wenn-dann-Pläne mit Probezeit, danach behalten/anpassen/beenden (Swann et al. 2023, 2025; Gollwitzer & Sheeran 2006) |
+| Probier-Ziele | Wenn-dann-Pläne mit Probezeit, abends im Journal abhaken (Quote unter Ziele), danach behalten/anpassen/beenden (Swann et al. 2023, 2025; Gollwitzer & Sheeran 2006) |
 
 Logik in `Packages/HealthCore/Sources/HealthCore/Goals/`, gespeichert als ein SwiftData-Datensatz `GoalsRecord` (JSON).
 

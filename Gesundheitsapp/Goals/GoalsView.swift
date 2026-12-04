@@ -8,6 +8,7 @@ struct GoalsView: View {
     let record: GoalsRecord?
 
     @Environment(\.modelContext) private var modelContext
+    @Query(sort: \TrialCheckEntry.day) private var trialChecks: [TrialCheckEntry]
     @State private var editing = false
 
     private var settings: GoalSettings { record?.settings ?? .initialSuggestion(today: Date()) }
@@ -127,12 +128,14 @@ struct GoalsView: View {
         GoalCard(title: "Probier-Ziele", symbol: "lightbulb.fill") {
             let open = settings.trialPlans.filter { $0.status != .ended }
             if open.isEmpty {
-                Text("Noch keine Wenn-dann-Pläne. Neue Gewohnheiten erst einmal offen ausprobieren, z. B. „Wenn ich abends nach Hause komme, dann fülle ich die Trinkflasche.“")
+                Text("Noch keine Wenn-dann-Pläne. Laufende Pläne hakst du abends im Journal ab. Neue Gewohnheiten erst einmal offen ausprobieren, z. B. „Wenn ich abends nach Hause komme, dann fülle ich die Trinkflasche.“")
                     .foregroundStyle(.secondary)
             }
             ForEach(open) { plan in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(plan.sentence)
+                    Text(plan.adherence(trialChecks.map(\.check), on: today).text)
+                        .font(.callout)
                     if plan.isReviewDue(on: today) {
                         HStack {
                             Label("Probezeit vorbei – wie war's?", systemImage: "clock.badge.questionmark")

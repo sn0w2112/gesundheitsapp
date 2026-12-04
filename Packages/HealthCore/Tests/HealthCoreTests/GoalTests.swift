@@ -104,3 +104,33 @@ final class GoalTests: XCTestCase {
         XCTAssertEqual(goals.performance?.format(25 * 60), "25:00 min")
     }
 }
+
+final class TrialCheckTests: XCTestCase {
+    func testAdherenceCountsOnlyTrialPeriod() {
+        let plan = TrialPlan(situation: "ich nach Hause komme", action: "fülle ich die Flasche", startDate: day(2026, 12, 1), trialWeeks: 1)
+        let other = UUID()
+        let checks = [
+            TrialCheck(planId: plan.id, day: day(2026, 11, 30), done: true),  // vor Start
+            TrialCheck(planId: plan.id, day: day(2026, 12, 1), done: true),
+            TrialCheck(planId: plan.id, day: day(2026, 12, 2), done: false),
+            TrialCheck(planId: plan.id, day: day(2026, 12, 3), done: true),
+            TrialCheck(planId: other, day: day(2026, 12, 3), done: true),
+            TrialCheck(planId: plan.id, day: day(2026, 12, 8), done: true)   // nach Probezeit
+        ]
+        let mid = plan.adherence(checks, on: day(2026, 12, 4, hour: 20), calendar: berlin)
+        XCTAssertEqual(mid, TrialAdherence(daysElapsed: 4, done: 2, answered: 3))
+        XCTAssertEqual(mid.text, "Umgesetzt an 2 von 3 erfassten Tagen (1 ohne Eintrag)")
+        let after = plan.adherence(checks, on: day(2026, 12, 20), calendar: berlin)
+        XCTAssertEqual(after.daysElapsed, 7)
+        XCTAssertEqual(after.answered, 3)
+    }
+
+    func testJournalAsksOnlyActivePlansFromStart() {
+        var plan = TrialPlan(situation: "a", action: "b", startDate: day(2026, 12, 4, hour: 15))
+        XCTAssertFalse(plan.asksInJournal(on: day(2026, 12, 3), calendar: berlin))
+        XCTAssertTrue(plan.asksInJournal(on: day(2026, 12, 4), calendar: berlin))
+        plan.status = .kept
+        XCTAssertFalse(plan.asksInJournal(on: day(2026, 12, 5), calendar: berlin))
+        XCTAssertEqual(TrialAdherence(daysElapsed: 3, done: 0, answered: 0).text, "Noch nicht abgehakt")
+    }
+}

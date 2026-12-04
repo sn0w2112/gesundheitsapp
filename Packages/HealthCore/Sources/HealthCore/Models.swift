@@ -138,7 +138,7 @@ public struct LoadFocus: Sendable, Equatable, Codable {
     }
 }
 
-/// Zielwerte. Später kommen sie aus dem Modul „Ziele“, bis dahin gelten diese Standards.
+/// Zielwerte fürs Dashboard. Kommen aus den Zielen (`GoalSettings.targets`); `standard` gilt, solange keine eingerichtet sind.
 public struct Targets: Sendable, Equatable, Codable {
     public var sleepHours: Double = 7.5
     public var dailySteps: Int = 8_000
@@ -148,6 +148,8 @@ public struct Targets: Sendable, Equatable, Codable {
     public var hydrationMl: Int = 2_500
     /// Empfohlene Abnahme in % Körpergewicht pro Woche (Helms et al. 2014: 0,5–1 %).
     public var weeklyLossPercent: ClosedRange<Double> = 0.5...1.0
+    /// Kacheln abgeschalteter Gewohnheiten.
+    public var hiddenTiles: Set<TileKind> = []
 
     public init() {}
 

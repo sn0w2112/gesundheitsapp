@@ -12,7 +12,7 @@ struct GesundheitsappApp: App {
         WindowGroup {
             RootView(dashboard: dashboard)
         }
-        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self])
+        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self, GoalsRecord.self])
         #if os(macOS)
         .defaultSize(width: 1100, height: 780)
         #endif

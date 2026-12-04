@@ -48,7 +48,7 @@ public enum DashboardBuilder {
         return [
             readiness(context), sleep(context), hrv(context), restingHeartRate(context), steps(context), trainer(context),
             weight(context), hydration(context), noJuice(context), trainingLoad(context), loadFocus(context)
-        ]
+        ].filter { !input.targets.hiddenTiles.contains($0.id) }
     }
 
     // MARK: - Kontext

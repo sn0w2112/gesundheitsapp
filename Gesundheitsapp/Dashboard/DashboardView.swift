@@ -7,6 +7,7 @@ struct DashboardView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \HabitEntry.day) private var habits: [HabitEntry]
+    @State private var showsGarminSettings = false
 
     private var noJuiceDays: Set<Date> {
         Set(habits.filter(\.noJuice).map(\.day))
@@ -22,6 +23,17 @@ struct DashboardView: View {
                     if let message = viewModel.errorMessage {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
+                            .textSelection(.enabled)
+                    }
+                    if !viewModel.notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(viewModel.notes, id: \.self) { note in
+                                Label(note, systemImage: "info.circle")
+                            }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                     }
                     LazyVGrid(columns: columns, spacing: 16) {
                         ForEach(viewModel.tiles) { tile in
@@ -39,6 +51,13 @@ struct DashboardView: View {
             .toolbar {
                 ToolbarItem {
                     Button {
+                        showsGarminSettings = true
+                    } label: {
+                        Label("Garmin verbinden", systemImage: "applewatch.radiowaves.left.and.right")
+                    }
+                }
+                ToolbarItem {
+                    Button {
                         Task { await viewModel.refresh() }
                     } label: {
                         Label("Aktualisieren", systemImage: "arrow.clockwise")
@@ -46,6 +65,9 @@ struct DashboardView: View {
                     .disabled(viewModel.isLoading)
                 }
             }
+        }
+        .sheet(isPresented: $showsGarminSettings) {
+            GarminSettingsView(viewModel: viewModel)
         }
         .task {
             viewModel.update(noJuiceDays: noJuiceDays)
@@ -61,6 +83,11 @@ struct DashboardView: View {
             Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 .font(.title2.weight(.semibold))
             Spacer()
+            if let lastUpdated = viewModel.lastUpdated {
+                Text("Stand \(lastUpdated.formatted(date: .omitted, time: .shortened))")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Label("Quelle: \(viewModel.sourceName)", systemImage: "externaldrive")
                 .font(.callout)
                 .foregroundStyle(.secondary)

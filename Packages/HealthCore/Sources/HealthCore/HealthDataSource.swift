@@ -11,4 +11,10 @@ public protocol HealthDataSource: Sendable {
     func activities(from start: Date, to end: Date) async throws -> [Activity]
     /// Belastungsfokus, wie er an diesem Tag angezeigt wurde.
     func loadFocus(on day: Date) async throws -> LoadFocus?
+    /// Hinweise zum letzten Abruf, z. B. „Trinkmenge: keine Werte im Zeitraum“.
+    func notes() async -> [String]
+}
+
+public extension HealthDataSource {
+    func notes() async -> [String] { [] }
 }

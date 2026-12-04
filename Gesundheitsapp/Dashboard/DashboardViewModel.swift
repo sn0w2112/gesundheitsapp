@@ -9,11 +9,13 @@ final class DashboardViewModel {
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var lastUpdated: Date?
+    /// Hinweise der Quelle zum letzten Abruf (z. B. ein einzelner Garmin-Endpunkt ohne Daten).
+    private(set) var notes: [String] = []
 
     let calendar: Calendar = .germanWeek
     var sourceName: String { source.name }
 
-    private let source: any HealthDataSource
+    private var source: any HealthDataSource
     private let targets: Targets
     private var days: [DailyMetrics] = []
     private var activities: [Activity] = []
@@ -35,12 +37,24 @@ final class DashboardViewModel {
             days = try await source.dailyMetrics(from: from, to: now)
             activities = try await source.activities(from: from, to: now)
             loadFocus = try await source.loadFocus(on: today)
+            notes = await source.notes()
             errorMessage = nil
             lastUpdated = now
         } catch {
+            notes = await source.notes()
             errorMessage = "Daten konnten nicht geladen werden: \(error.localizedDescription)"
         }
         rebuild(now: now)
+    }
+
+    /// Datenquelle wechseln (Testdaten ↔ Garmin) und sofort neu laden.
+    func use(source newSource: any HealthDataSource) async {
+        source = newSource
+        days = []
+        activities = []
+        loadFocus = nil
+        notes = []
+        await refresh()
     }
 
     /// Nur die Kachel-Berechnung neu ausführen (z. B. nach dem Abhaken von „Kein Saft“).

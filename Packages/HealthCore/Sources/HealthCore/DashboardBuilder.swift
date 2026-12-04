@@ -243,7 +243,7 @@ public enum DashboardBuilder {
     static func readiness(_ c: Context) -> DashboardTile {
         guard let score = c.todayMetrics?.trainingReadiness else {
             return DashboardTile(id: .readiness, title: "Trainingsbereitschaft", symbol: "gauge.with.dots.needle.67percent",
-                                 value: "–", detail: "Garmin-Wert, nur zum Vergleich", status: .neutral)
+                                 value: "–", detail: "Garmin gibt den Wert nicht frei · eigene Berechnung folgt (Schritt 4)", status: .neutral)
         }
         let level = ReadinessLevel(score: score)
         let status: TileStatus
@@ -263,7 +263,7 @@ public enum DashboardBuilder {
     static func loadFocus(_ c: Context) -> DashboardTile {
         guard let focus = c.input.loadFocus else {
             return DashboardTile(id: .loadFocus, title: "Belastungsfokus (4 Wochen)", symbol: "chart.bar.fill",
-                                 value: "–", detail: "Keine Daten", status: .neutral)
+                                 value: "–", detail: "Garmin gibt den Wert nicht frei · eigene Berechnung folgt (Schritt 4)", status: .neutral)
         }
         let value: String
         let status: TileStatus

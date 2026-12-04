@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import HealthCore
 
-/// Hauptfenster mit den Bereichen „Heute“ (Dashboard), „Journal“ und „Ziele“.
+/// Hauptfenster mit den Bereichen „Heute“ (Dashboard), „Journal“, „Ernährung“ und „Ziele“.
 /// Beim ersten Start fragt es die Ziele ab; die Zielwerte des Dashboards kommen danach aus den Zielen.
 struct RootView: View {
     let dashboard: DashboardViewModel
@@ -20,15 +20,21 @@ struct RootView: View {
                 .tabItem { Label("Heute", systemImage: "gauge.with.dots.needle.33percent") }
             JournalView(viewModel: dashboard)
                 .tabItem { Label("Journal", systemImage: "square.and.pencil") }
+            NutritionView(viewModel: dashboard, record: record)
+                .tabItem { Label("Ernährung", systemImage: "fork.knife") }
             GoalsView(viewModel: dashboard, record: record)
                 .tabItem { Label("Ziele", systemImage: "target") }
         }
         .onAppear {
             dashboard.update(targets: targets)
+            dashboard.update(goals: record?.settings)
             showsSetup = record == nil
         }
         .onChange(of: targets) { _, newValue in
             dashboard.update(targets: newValue)
+        }
+        .onChange(of: record?.settings) { _, newValue in
+            dashboard.update(goals: newValue)
         }
         .sheet(isPresented: $showsSetup) {
             GoalsEditor(

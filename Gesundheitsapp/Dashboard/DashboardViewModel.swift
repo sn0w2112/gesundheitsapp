@@ -22,6 +22,8 @@ final class DashboardViewModel {
     private(set) var activities: [Activity] = []
     private var loadFocus: LoadFocus?
     private var noJuiceDays: Set<Date> = []
+    private var journal: [JournalDay] = []
+    private var ratings: [SessionRating] = []
 
     init(source: any HealthDataSource, targets: Targets = .standard) {
         self.source = source
@@ -58,9 +60,12 @@ final class DashboardViewModel {
         await refresh()
     }
 
-    /// Nur die Kachel-Berechnung neu ausführen (z. B. nach dem Abhaken von „Kein Saft“).
-    func update(noJuiceDays: Set<Date>, now: Date = Date()) {
-        self.noJuiceDays = noJuiceDays
+    /// Nur die Kachel-Berechnung neu ausführen, wenn sich lokale Daten ändern
+    /// („Kein Saft“, Journal, Session-RPE). Fehlende Argumente bleiben unverändert.
+    func update(noJuiceDays: Set<Date>? = nil, journal: [JournalDay]? = nil, ratings: [SessionRating]? = nil, now: Date = Date()) {
+        if let noJuiceDays { self.noJuiceDays = noJuiceDays }
+        if let journal { self.journal = journal }
+        if let ratings { self.ratings = ratings }
         rebuild(now: now)
     }
 
@@ -71,6 +76,8 @@ final class DashboardViewModel {
             activities: activities,
             loadFocus: loadFocus,
             noJuiceDays: noJuiceDays,
+            journal: journal,
+            ratings: ratings,
             targets: targets,
             calendar: calendar
         ))

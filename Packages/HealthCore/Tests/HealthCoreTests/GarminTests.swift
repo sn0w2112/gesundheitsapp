@@ -285,6 +285,25 @@ final class GarminDataSourceTests: XCTestCase {
         XCTAssertTrue(notes.contains { $0.hasPrefix("Trinkmenge:") }, "\(notes)")
     }
 
+    func testLongRangeIsSplitIntoChunksOf28Days() async throws {
+        let transport = fullTransport()
+        let source = source(transport)
+        // 3.10.–4.12.2026 = 63 Tage → 3 Abschnitte (28 + 28 + 7)
+        let days = try await source.dailyMetrics(from: day(2026, 10, 3), to: day(2026, 12, 4, hour: 20))
+        XCTAssertEqual(days.count, 63)
+        XCTAssertEqual(days.first?.date, day(2026, 10, 3))
+        XCTAssertEqual(days.last?.steps, 3000)
+        let stepPaths = transport.requests.compactMap(\.url?.path).filter { $0.hasPrefix("/usersummary-service/stats/steps/daily/") }
+        XCTAssertEqual(Set(stepPaths), [
+            "/usersummary-service/stats/steps/daily/2026-11-07/2026-12-04",
+            "/usersummary-service/stats/steps/daily/2026-10-10/2026-11-06",
+            "/usersummary-service/stats/steps/daily/2026-10-03/2026-10-09"
+        ])
+        // Einzelabrufe für Lücken nur im jüngsten Abschnitt (8 Tage).
+        let singleSleep = transport.requests.compactMap(\.url?.path).filter { $0.hasPrefix("/sleep-service/sleep/dailySleep") && !$0.contains("ByDate") }
+        XCTAssertLessThanOrEqual(singleSleep.count, 8)
+    }
+
     func testRejectedKeyFailsWholeRefresh() async {
         let transport = fullTransport()
         transport.tokenStatus = 401

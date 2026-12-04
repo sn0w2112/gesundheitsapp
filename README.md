@@ -20,7 +20,7 @@ Das Dashboard zeigt zehn Kacheln mit reproduzierbaren Testdaten:
 | Trainingsbereitschaft | Garmin-Wert, nur zum Vergleich |
 | Belastungsfokus | Garmin, Mangel/Überschuss je Kategorie |
 
-Die Ruhepuls-Schwellen sind eine Faustregel, bis in Schritt 4 die eigene Ampel kommt.
+Seit Schritt 4 vergleicht die Ruhepuls-Kachel mit dem Mittel der 30 Vortage (ersatzweise 7 Tage, solange Daten fehlen).
 
 ## Stand: Schritt 2 – Garmin-Anbindung
 
@@ -38,7 +38,7 @@ nur im Arbeitsspeicher) und ruft damit die Daten ab. Ohne Key zeigt das Dashboar
 | Gewicht | `weight-service/weight/range` (manuell in Garmin Connect erfasst) |
 | Trinkmenge | `usersummary-service/stats/hydration/daily` (auf der Uhr erfasst) |
 | Rollentrainer | `activitylist-service/activities/search/activities` (Typ `indoor_cycling`/`virtual_ride`) |
-| Trainingsbereitschaft, Belastungsfokus | liefert die Personal API nicht → eigene Berechnung in Schritt 4 |
+| Trainingsbereitschaft, Belastungsfokus | liefert die Personal API nicht → eigene Berechnung (Schritt 4) |
 
 Garmin veröffentlicht nur die Pfade, nicht die Antwortformate. Die Auswertung liest deshalb tolerant
 (`GarminMapping`). Bleibt eine Kachel leer, speichert *Garmin verbinden → Rohdaten lokal speichern* die
@@ -64,6 +64,38 @@ Auswertung im Kernpaket (`Packages/HealthCore/Sources/HealthCore/Journal/`), vor
 - Hooper auffällig, wenn die Summe ≥ eigenes Mittel + 1 SD der letzten 28 Tage (ab 7 Einträgen) oder ein Item ≥ 6.
 - Krankheit unter dem Hals → `blocksTraining` (Ampel Rot).
 - Tageslast aus Session-RPE (`JournalEvaluation.dailyLoad`) für Fitness/Ermüdung.
+
+## Stand: Schritt 4 – Tagesampel und Belastung
+
+Drei neue Kacheln, jede mit **ⓘ** für die Begründung (einzelne Prüfungen, Messwerte, Quellen, Hinweise).
+Logik in `Packages/HealthCore/Sources/HealthCore/Steering/`. Das Dashboard lädt dafür 90 Tage Garmin-Verlauf
+(in Abschnitten zu 28 Tagen); Journal und Session-RPE kommen aus der lokalen Datenbank.
+
+**Tagesampel** (`DailyReadiness`) – sechs Prüfungen am Morgen:
+
+| Signal | Gelb, wenn … | Rot, wenn … | Quelle |
+|---|---|---|---|
+| Krankheit (jüngster Abend-Check) | nur über dem Hals | unter dem Hals / Fieber | Neck-Check, Eichner 1993 |
+| HRV-Trend | 7-Tage-Mittel ln(RMSSD) unter Normalband (60 Tage, Mittel − 0,5 SD) | unter dem Band **und** Ruhepuls ≥ +5 | Plews et al. 2013; Kiviniemi et al. 2007 |
+| Ruhepuls | ≥ 5 /min über dem Mittel der 30 Vortage | (siehe HRV) | Plews et al. 2013, Schwelle Praxiswert |
+| Schlaf | letzte Nacht < 6 h oder Ø 3 Nächte < 7 h | – | Watson et al. 2015 |
+| Hooper-Index | Summe ≥ eigenes Mittel + 1 SD oder ein Item ≥ 6 | – | Hooper & Mackinnon 1995; Saw et al. 2016 |
+| Form | Ermüdung > 30 % über Fitness | – | Banister 1975 / TrainingPeaks PMC, Schwelle Praxiswert |
+
+Ergebnis: 0 gelbe Signale = **Grün** (Intensität erlaubt), 1 = **Gelb-Grün** (keine Intensität), ≥ 2 = **Gelb**
+(nur locker ≤ 45 min), Rot = Ruhetag. Alkohol am Vorabend wird als Erklärung genannt, ändert die Ampel aber nicht
+(Pietilä et al. 2018). Garmins Trainingsbereitschaft erscheint nur zum Vergleich.
+
+Anlaufphase: Das HRV-Band braucht 28 Nächte in 60 Tagen, die Ruhepuls-Basis 14 Tage, die Form 28 Tage seit der
+ersten bewerteten Einheit. Bis dahin ist die Prüfung grau („im Aufbau“) und zählt nicht.
+
+**Belastung (Form)** (`TrainingLoad`): Tageslast = Σ Session-RPE × min (Foster et al. 2001).
+Fitness = 42-Tage-, Ermüdung = 7-Tage-Mittel (`neu = alt + (Last − alt) / Tage`), Form = Fitness − Ermüdung,
+Stand Vorabend. Kein Acute:Chronic-Verhältnis als Regel (Impellizzeri et al. 2020).
+Einheiten ohne RPE fehlen in der Last; die App weist darauf hin.
+
+**Belastungsfokus (4 Wochen)** (`IntensityDistribution`): Ausdauerminuten nach Session-RPE in locker (1–4),
+mittel (5–6), hart (7–10) (Seiler & Kjerland 2006). Ziel ≥ 75 % locker (Seiler 2010). Bewertet ab 3 Einheiten.
 
 ## Aufbau
 

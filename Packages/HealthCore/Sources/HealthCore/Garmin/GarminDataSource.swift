@@ -4,8 +4,8 @@ import Foundation
 ///
 /// Holt je Abruf die nötigen Tage aus mehreren Endpunkten. Fällt ein Endpunkt aus, bleiben nur
 /// dessen Kacheln leer und es gibt einen Hinweis; nur wenn alles scheitert, gilt der Abruf als Fehler.
-/// Trainingsbereitschaft und Belastungsfokus liefert die Personal API nicht: Beide berechnet die App
-/// später selbst (Bauplan Schritt 4).
+/// Trainingsbereitschaft und Belastungsfokus liefert die Personal API nicht: Die App berechnet dafür
+/// eine eigene Tagesampel und einen eigenen Belastungsfokus aus Journal und Session-RPE (Schritt 4).
 public actor GarminDataSource: HealthDataSource {
     public nonisolated let name = "Garmin"
 
@@ -35,7 +35,7 @@ public actor GarminDataSource: HealthDataSource {
             case .sleep: return "/sleep-service/sleep/dailySleepSummariesByDate?startDate=\(start)&endDate=\(end)"
             case .hrv: return "/hrv-service/hrv/daily/\(start)/\(end)"
             case .dailySummaries: return "/usersummary-service/v2/dailysummaries?startDate=\(start)&endDate=\(end)"
-            case .activities: return "/activitylist-service/activities/search/activities?start=0&limit=100&startDate=\(start)&endDate=\(end)"
+            case .activities: return "/activitylist-service/activities/search/activities?start=0&limit=200&startDate=\(start)&endDate=\(end)"
             }
         }
 
@@ -54,7 +54,43 @@ public actor GarminDataSource: HealthDataSource {
 
     public func notes() async -> [String] { lastNotes }
 
+    /// Längster Zeitraum je Anfrage. Längere Abrufe (Tagesampel braucht ~90 Tage) werden in Abschnitte geteilt,
+    /// weil Garmin bei einzelnen Endpunkten nur begrenzte Zeiträume pro Anfrage annimmt.
+    public static let maximumDaysPerRequest = 28
+
     public func dailyMetrics(from start: Date, to end: Date) async throws -> [DailyMetrics] {
+        let first = calendar.startOfDay(for: start)
+        let last = calendar.startOfDay(for: end)
+        // Abschnitte vom jüngsten Tag rückwärts, damit der aktuelle Abschnitt immer vollständig ist.
+        var chunks: [(Date, Date)] = []
+        var chunkEnd = last
+        while chunkEnd >= first {
+            let candidate = calendar.date(byAdding: .day, value: -(Self.maximumDaysPerRequest - 1), to: chunkEnd) ?? first
+            let chunkStart = max(candidate, first)
+            chunks.append((chunkStart, chunkEnd))
+            guard let next = calendar.date(byAdding: .day, value: -1, to: chunkStart) else { break }
+            chunkEnd = next
+        }
+
+        var metrics: [DailyMetrics] = []
+        var notes: [String] = []
+        for (index, chunk) in chunks.enumerated() {
+            do {
+                metrics += try await dailyMetricsChunk(from: chunk.0, to: chunk.1, fillRecentGaps: index == 0)
+                // Hinweise aus älteren Abschnitten nicht doppelt anzeigen.
+                if index == 0 { notes += lastNotes }
+            } catch {
+                // Der jüngste Abschnitt muss klappen, ältere ergänzen nur den Verlauf.
+                if index == 0 { throw error }
+                notes.append("Verlauf vor dem \(GarminJSON.dayString(from: chunk.1, calendar: calendar)) unvollständig: \(error.localizedDescription)")
+                break
+            }
+        }
+        lastNotes = notes
+        return metrics.sorted { $0.date < $1.date }
+    }
+
+    private func dailyMetricsChunk(from start: Date, to end: Date, fillRecentGaps: Bool) async throws -> [DailyMetrics] {
         let first = calendar.startOfDay(for: start)
         let last = calendar.startOfDay(for: end)
         let s = GarminJSON.dayString(from: first, calendar: calendar)
@@ -116,7 +152,7 @@ public actor GarminDataSource: HealthDataSource {
         let allDays = dayList(from: first, to: last)
 
         // Schlaf und Ruhepuls: fehlende Tage der letzten 8 Tage einzeln nachholen (für Basiswerte genügt das).
-        let recent = Array(allDays.suffix(8))
+        let recent = fillRecentGaps ? Array(allDays.suffix(8)) : []
         for day in recent where sleepByDay[day] == nil && sleepJSON != nil {
             if let data = try? await client.get(Endpoint.dailySleep(day)), let json = try? GarminJSON.parse(data) {
                 if let value = GarminMapping.dailyNumbers(json, keys: F.sleepSeconds)[day] ?? GarminJSON.datedRecords(in: json).first.flatMap({ GarminJSON.number(in: $0.record, keys: F.sleepSeconds) }) {
@@ -175,7 +211,7 @@ public actor GarminDataSource: HealthDataSource {
             .sorted { $0.start < $1.start }
     }
 
-    /// Personal API liefert keinen Belastungsfokus → eigene Berechnung in Schritt 4.
+    /// Personal API liefert keinen Belastungsfokus → eigene Berechnung (`IntensityDistribution`).
     public func loadFocus(on day: Date) async throws -> LoadFocus? { nil }
 
     /// Rohantworten aller Endpunkte für einen kurzen Zeitraum (Diagnose: Formate prüfen).

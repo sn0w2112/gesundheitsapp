@@ -6,7 +6,7 @@ final class TestDataSourceTests: XCTestCase {
         let today = day(2026, 12, 4, hour: 9)
         let a = TestDataSource(today: today, calendar: berlin)
         let b = TestDataSource(today: today, calendar: berlin)
-        let range = (shifted(berlin.startOfDay(for: today), days: -60), today)
+        let range = (shifted(berlin.startOfDay(for: today), days: -200), today)
         let metricsA = try await a.dailyMetrics(from: range.0, to: range.1)
         let metricsB = try await b.dailyMetrics(from: range.0, to: range.1)
         XCTAssertEqual(metricsA, metricsB)
@@ -26,9 +26,13 @@ final class TestDataSourceTests: XCTestCase {
             calendar: berlin
         )
         let tiles = DashboardBuilder.build(input)
-        for tile in tiles where tile.id != .noJuice {
+        // Belastung und Belastungsfokus brauchen Session-RPE aus dem Journal (lokal), nicht aus der Quelle.
+        for tile in tiles where ![.noJuice, .trainingLoad, .loadFocus].contains(tile.id) {
             XCTAssertNotEqual(tile.value, "–", "\(tile.id) ohne Wert")
         }
+        let readiness = try XCTUnwrap(tiles.first { $0.id == .readiness })
+        XCTAssertNotEqual(readiness.value, ReadinessColor.unknown.displayName)
+        XCTAssertNotEqual(readiness.explanation?.lines.first { $0.title == "HRV-Trend" }?.status, .neutral, "90 Tage Testdaten reichen für das HRV-Band")
         let weight = try XCTUnwrap(tiles.first { $0.id == .weight })
         XCTAssertTrue(weight.detail.contains("kg/Woche"), weight.detail)
     }

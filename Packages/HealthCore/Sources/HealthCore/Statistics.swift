@@ -15,6 +15,13 @@ public enum Statistics {
         values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
     }
 
+    /// Stichproben-Standardabweichung (n − 1). `nil` bei weniger als zwei Werten.
+    public static func standardDeviation(_ values: [Double]) -> Double? {
+        guard values.count >= 2, let mean = mean(values) else { return nil }
+        let variance = values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count - 1)
+        return variance.squareRoot()
+    }
+
     /// Mittelwert über ein Fenster von `days` Kalendertagen, das am Tag `day` endet.
     /// Mehrere Messungen am selben Tag werden zuerst zu einem Tageswert gemittelt.
     /// Liegen weniger als `minimumDays` Tage mit Messung im Fenster, ist das Ergebnis `nil`.

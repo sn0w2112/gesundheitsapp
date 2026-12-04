@@ -9,13 +9,16 @@ public struct GoalSettings: Sendable, Equatable, Codable {
     public var performance: PerformanceGoal?
     public var event: EventGoal?
     public var trialPlans: [TrialPlan]
+    /// Körperdaten für das Ernährungsziel. `nil`, solange sie nicht eingegeben sind (ältere Datensätze haben sie nicht).
+    public var nutrition: NutritionProfile?
 
-    public init(weight: WeightGoal, habits: HabitGoals = HabitGoals(), performance: PerformanceGoal? = nil, event: EventGoal? = nil, trialPlans: [TrialPlan] = []) {
+    public init(weight: WeightGoal, habits: HabitGoals = HabitGoals(), performance: PerformanceGoal? = nil, event: EventGoal? = nil, trialPlans: [TrialPlan] = [], nutrition: NutritionProfile? = nil) {
         self.weight = weight
         self.habits = habits
         self.performance = performance
         self.event = event
         self.trialPlans = trialPlans
+        self.nutrition = nutrition
     }
 
     /// Vorschlag beim ersten Start: die Werte aus dem Planungsstand vom 04.12.2026.

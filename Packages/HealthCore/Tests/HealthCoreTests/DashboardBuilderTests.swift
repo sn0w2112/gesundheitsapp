@@ -14,7 +14,7 @@ final class DashboardBuilderTests: XCTestCase {
 
     func testAllTilesInFixedOrder() {
         let tiles = DashboardBuilder.build(DashboardInput(today: today, days: [], activities: [], loadFocus: nil, calendar: berlin))
-        XCTAssertEqual(tiles.map(\.id), TileKind.allCases)
+        XCTAssertEqual(tiles.map(\.id), TileKind.allCases.filter { $0 != .nutrition })
     }
 
     func testEmptyDataGivesNeutralTiles() {

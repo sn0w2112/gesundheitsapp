@@ -17,13 +17,16 @@ final class DashboardViewModel {
 
     private var source: any HealthDataSource
     private(set) var targets: Targets
-    private var days: [DailyMetrics] = []
+    /// Garmin-Tageswerte (auch für Gewicht und Ernährungsziel).
+    private(set) var days: [DailyMetrics] = []
     /// Aktivitäten der letzten Tage, auch für die Session-RPE im Journal.
     private(set) var activities: [Activity] = []
     private var loadFocus: LoadFocus?
     private var noJuiceDays: Set<Date> = []
     private var journal: [JournalDay] = []
     private var ratings: [SessionRating] = []
+    private var nutritionItems: [FoodLogItem] = []
+    private var goals: GoalSettings?
 
     init(source: any HealthDataSource, targets: Targets = .standard) {
         self.source = source
@@ -70,6 +73,19 @@ final class DashboardViewModel {
         rebuild(now: now)
     }
 
+    /// Ernährungstagebuch und Ziele (für Tagesziel und Kachel „Ernährung“).
+    func update(nutritionItems: [FoodLogItem]? = nil, goals: GoalSettings?, now: Date = Date()) {
+        if let nutritionItems { self.nutritionItems = nutritionItems }
+        self.goals = goals
+        rebuild(now: now)
+    }
+
+    /// Tagesziel für einen Tag, `nil` ohne Körperdaten.
+    func nutritionTarget(goals: GoalSettings?, items: [FoodLogItem], on day: Date) -> NutritionTarget? {
+        guard let goals, let profile = goals.nutrition else { return nil }
+        return NutritionDashboard.target(goals: goals, profile: profile, items: items, days: days, on: calendar.startOfDay(for: day), calendar: calendar)
+    }
+
     /// Aktueller 7-Tage-Schnitt des Gewichts (für die Tempo-Prüfung in den Zielen).
     func currentWeightAverage(now: Date = Date()) -> Double? {
         let samples = days.compactMap { day in day.weightKg.map { DatedValue(date: day.date, value: $0) } }
@@ -88,5 +104,8 @@ final class DashboardViewModel {
             targets: targets,
             calendar: calendar
         ))
+        let nutrition = NutritionDashboard.tile(goals: goals, items: nutritionItems, days: days, now: now, calendar: calendar)
+        let position = (tiles.firstIndex { $0.id == .weight }).map { $0 + 1 } ?? tiles.endIndex
+        tiles.insert(nutrition, at: position)
     }
 }

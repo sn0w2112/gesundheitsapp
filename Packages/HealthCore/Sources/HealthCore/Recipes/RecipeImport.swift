@@ -19,6 +19,7 @@ public enum RecipeImport {
 
     public struct Failure: Error, Sendable, Equatable, CustomStringConvertible {
         public var messages: [String]
+        public init(messages: [String]) { self.messages = messages }
         public var description: String { messages.joined(separator: "\n") }
     }
 

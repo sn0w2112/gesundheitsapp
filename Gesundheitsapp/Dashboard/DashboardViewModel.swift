@@ -1,0 +1,63 @@
+import Foundation
+import Observation
+import HealthCore
+
+@MainActor
+@Observable
+final class DashboardViewModel {
+    private(set) var tiles: [DashboardTile] = []
+    private(set) var isLoading = false
+    private(set) var errorMessage: String?
+    private(set) var lastUpdated: Date?
+
+    let calendar: Calendar = .germanWeek
+    var sourceName: String { source.name }
+
+    private let source: any HealthDataSource
+    private let targets: Targets
+    private var days: [DailyMetrics] = []
+    private var activities: [Activity] = []
+    private var loadFocus: LoadFocus?
+    private var noJuiceDays: Set<Date> = []
+
+    init(source: any HealthDataSource, targets: Targets = .standard) {
+        self.source = source
+        self.targets = targets
+    }
+
+    /// Holt die Daten neu aus der Quelle und baut die Kacheln.
+    func refresh(now: Date = Date()) async {
+        isLoading = true
+        defer { isLoading = false }
+        let today = calendar.startOfDay(for: now)
+        let from = calendar.date(byAdding: .day, value: -DashboardBuilder.requiredHistoryDays, to: today) ?? today
+        do {
+            days = try await source.dailyMetrics(from: from, to: now)
+            activities = try await source.activities(from: from, to: now)
+            loadFocus = try await source.loadFocus(on: today)
+            errorMessage = nil
+            lastUpdated = now
+        } catch {
+            errorMessage = "Daten konnten nicht geladen werden: \(error.localizedDescription)"
+        }
+        rebuild(now: now)
+    }
+
+    /// Nur die Kachel-Berechnung neu ausführen (z. B. nach dem Abhaken von „Kein Saft“).
+    func update(noJuiceDays: Set<Date>, now: Date = Date()) {
+        self.noJuiceDays = noJuiceDays
+        rebuild(now: now)
+    }
+
+    private func rebuild(now: Date) {
+        tiles = DashboardBuilder.build(DashboardInput(
+            today: now,
+            days: days,
+            activities: activities,
+            loadFocus: loadFocus,
+            noJuiceDays: noJuiceDays,
+            targets: targets,
+            calendar: calendar
+        ))
+    }
+}

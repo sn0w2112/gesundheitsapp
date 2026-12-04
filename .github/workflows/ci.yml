@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  logik-tests-linux:
+    name: Logik-Tests (Linux, schnell)
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/HealthCore
+
+  app-macos:
+    name: App bauen + Tests (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode-Version
+        run: xcodebuild -version
+      - name: Bauen und testen
+        run: |
+          xcodebuild test \
+            -project Gesundheitsapp.xcodeproj \
+            -scheme Gesundheitsapp \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO

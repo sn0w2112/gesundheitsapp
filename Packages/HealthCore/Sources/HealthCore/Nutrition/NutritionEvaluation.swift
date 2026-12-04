@@ -28,14 +28,14 @@ public enum NutritionEvaluation {
 
     public static func kcalStatus(ratio: Double) -> TileStatus {
         let deviation = abs(ratio - 1)
-        if deviation <= tolerance { return .good }
-        if deviation <= 2 * tolerance { return .caution }
+        if deviation <= tolerance + 1e-9 { return .good }
+        if deviation <= 2 * tolerance + 1e-9 { return .caution }
         return .alert
     }
 
     public static func proteinStatus(ratio: Double) -> TileStatus {
-        if ratio >= 1 - tolerance { return .good }
-        if ratio >= 1 - 2.5 * tolerance { return .caution }
+        if ratio >= 1 - tolerance - 1e-9 { return .good }
+        if ratio >= 1 - 2.5 * tolerance - 1e-9 { return .caution }
         return .alert
     }
 

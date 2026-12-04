@@ -26,8 +26,8 @@ struct AddFoodSheet: View {
     @State private var makeFavorite = true
     // Eigene Angabe
     @State private var manualName = ""
-    @State private var manualKcal: Double?
-    @State private var manualProtein: Double?
+    @State private var manualKcal: Double = 0
+    @State private var manualProtein: Double = 0
 
     init(meal: Meal, day: Date, favorites: [FavoriteFood], onDone: @escaping () -> Void) {
         self.day = day
@@ -136,11 +136,10 @@ struct AddFoodSheet: View {
             TextField("kcal je 100 g", value: $manualKcal, format: .number)
             TextField("Eiweiß g je 100 g", value: $manualProtein, format: .number)
             Button("Weiter") {
-                guard let kcal = manualKcal, let protein = manualProtein else { return }
                 choose(FoodItem(name: manualName.trimmingCharacters(in: .whitespaces), source: .manual,
-                                per100g: Nutrients(kcal: kcal, proteinG: protein)), grams: 100)
+                                per100g: Nutrients(kcal: manualKcal, proteinG: manualProtein)), grams: 100)
             }
-            .disabled(manualName.trimmingCharacters(in: .whitespaces).isEmpty || manualKcal == nil || manualProtein == nil)
+            .disabled(manualName.trimmingCharacters(in: .whitespaces).isEmpty || manualKcal <= 0 || manualProtein < 0)
         }
     }
 

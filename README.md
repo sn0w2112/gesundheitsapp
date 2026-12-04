@@ -111,6 +111,25 @@ Die Zielwerte des Dashboards kommen jetzt aus diesen Zielen; abgeschaltete Gewoh
 
 Logik in `Packages/HealthCore/Sources/HealthCore/Goals/`, gespeichert als ein SwiftData-Datensatz `GoalsRecord` (JSON).
 
+## Stand: Schritt 6 – Ernährung
+
+Reiter **Ernährung**: Einträge je Mahlzeit (Frühstück, Mittag, Abend, Snacks), sofort lokal gespeichert (SwiftData `FoodLogEntry`).
+Erfassen über **Favoriten** (ein Klick trägt die letzte Menge ein), **Grundlebensmittel (BLS)**, **Markenprodukt**
+(Open Food Facts, Name oder Barcode) oder **eigene Angabe** von der Packung. Rezepte (Mittag/Abend) folgen mit Schritt 7.
+
+| Teil | Regel | Quelle |
+|---|---|---|
+| Verbrauch, Start | Grundumsatz Mifflin-St Jeor × PAL (DGE-Stufen) | Mifflin et al. 1990; Frankenfield et al. 2005 |
+| Verbrauch, adaptiv | ab 14 vollständig erfassten Tagen und 8 Wiegungen in 4 Wochen: Ø gegessen − Gewichtstrend × 7.700 kcal/kg, auf ±30 % der Formel begrenzt | Hall 2008 |
+| Defizit | Tempo aus den Zielen, begrenzt auf 0,5–1 % KG/Woche; nie unter Grundumsatz | Helms et al. 2014 |
+| Eiweiß | 1,6 g/kg × 7-Tage-Gewicht (einstellbar) | Morton et al. 2018 |
+| Bewertung | kcal ±10 % um das Ziel, Eiweiß ≥ 90 %; Kachel zeigt heute „bisher“ und Treffer der letzten 7 Tage | Burke et al. 2011 |
+
+Logik in `Packages/HealthCore/Sources/HealthCore/Nutrition/`. Körperdaten liegen in den Zielen (`GoalSettings.nutrition`).
+
+Nährwertquellen: Bundeslebensmittelschlüssel 4.0, Max Rubner-Institut (2025), CC BY 4.0, DOI 10.25826/Data20251217-134202-0
+(Auszug als `Gesundheitsapp/Resources/bls40.csv`, erzeugt mit `Scripts/bls_to_csv.py`); Open Food Facts (ODbL).
+
 ## Aufbau
 
 ```

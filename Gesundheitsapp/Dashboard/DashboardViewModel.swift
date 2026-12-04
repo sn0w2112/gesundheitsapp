@@ -18,7 +18,8 @@ final class DashboardViewModel {
     private var source: any HealthDataSource
     private let targets: Targets
     private var days: [DailyMetrics] = []
-    private var activities: [Activity] = []
+    /// Aktivitäten der letzten Tage, auch für die Session-RPE im Journal.
+    private(set) var activities: [Activity] = []
     private var loadFocus: LoadFocus?
     private var noJuiceDays: Set<Date> = []
 

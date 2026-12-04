@@ -48,6 +48,23 @@ damit sich die Feldnamen anpassen lassen.
 Hinweis: Weil die App lokal ohne Developer-Account signiert wird, fragt macOS nach einem neuen Build eventuell,
 ob die App auf den Schlüsselbund-Eintrag zugreifen darf. „Immer erlauben“ wählen.
 
+## Stand: Schritt 3 – Journal
+
+Reiter **Journal** neben **Heute**. Jede Eingabe wird sofort lokal (SwiftData) gespeichert, ältere Tage sind über die Pfeile nachtragbar.
+
+| Zeitpunkt | Frage | Grundlage |
+|---|---|---|
+| Morgens | Hooper-Index: Müdigkeit, Muskelkater, Stress, Schlafqualität je 1–7 (Summe 4–28) | Hooper & Mackinnon 1995 |
+| Abends | Krankheitszeichen: gesund / nur über dem Hals / unter dem Hals oder Fieber | Neck-Check (Eichner 1993) |
+| Abends | Alkohol in Standardgetränken (0–8) | |
+| Nach jeder Einheit | Session-RPE 1–10 je Garmin-Aktivität, Last = RPE × min | Foster et al. 2001 |
+| Optional (Symbolleiste) | Spätes Essen, Koffein nach 14 Uhr, Bildschirm im Bett | |
+
+Auswertung im Kernpaket (`Packages/HealthCore/Sources/HealthCore/Journal/`), vorbereitet für die Ampel in Schritt 4:
+- Hooper auffällig, wenn die Summe ≥ eigenes Mittel + 1 SD der letzten 28 Tage (ab 7 Einträgen) oder ein Item ≥ 6.
+- Krankheit unter dem Hals → `blocksTraining` (Ampel Rot).
+- Tageslast aus Session-RPE (`JournalEvaluation.dailyLoad`) für Fitness/Ermüdung.
+
 ## Aufbau
 
 ```

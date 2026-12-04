@@ -13,7 +13,7 @@ public enum TileStatus: Sendable, Equatable {
     case neutral
 }
 
-public enum TileKind: String, Sendable, CaseIterable {
+public enum TileKind: String, Sendable, CaseIterable, Codable {
     case readiness, sleep, hrv, restingHeartRate, steps, trainer, weight, hydration, noJuice, trainingLoad, loadFocus
 }
 

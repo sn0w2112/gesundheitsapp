@@ -10,6 +10,8 @@ struct JournalView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \JournalEntry.day) private var entries: [JournalEntry]
     @Query(sort: \SessionRatingEntry.start) private var ratingEntries: [SessionRatingEntry]
+    @Query(sort: \GoalsRecord.updatedAt) private var goalRecords: [GoalsRecord]
+    @Query(sort: \TrialCheckEntry.day) private var trialChecks: [TrialCheckEntry]
 
     @AppStorage("journal.optional.lateMeal") private var showsLateMeal = false
     @AppStorage("journal.optional.caffeineAfter14") private var showsCaffeine = false
@@ -203,7 +205,41 @@ struct JournalView: View {
                     }
                 }
             }
+
+            if !trialPlansOfDay.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Probier-Ziele: heute umgesetzt?").font(.headline)
+                    ForEach(trialPlansOfDay) { plan in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(plan.sentence)
+                            Spacer()
+                            YesNoButtons(selected: trialCheck(plan)?.done) { value in
+                                setTrialCheck(plan, done: value)
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    // MARK: Probier-Ziele
+
+    private var trialPlansOfDay: [TrialPlan] {
+        (goalRecords.last?.settings?.trialPlans ?? []).filter { $0.asksInJournal(on: selectedDay, calendar: calendar) }
+    }
+
+    private func trialCheck(_ plan: TrialPlan) -> TrialCheckEntry? {
+        trialChecks.first { $0.planId == plan.id && $0.day == selectedDay }
+    }
+
+    private func setTrialCheck(_ plan: TrialPlan, done: Bool) {
+        if let existing = trialCheck(plan) {
+            existing.done = done
+        } else {
+            modelContext.insert(TrialCheckEntry(planId: plan.id, day: selectedDay, done: done))
+        }
+        try? modelContext.save()
     }
 
     private func illnessColor(_ check: IllnessCheck) -> Color {
@@ -361,6 +397,6 @@ private struct JournalSection<Content: View>: View {
 
 #Preview {
     JournalView(viewModel: DashboardViewModel(source: TestDataSource()))
-        .modelContainer(for: [JournalEntry.self, SessionRatingEntry.self], inMemory: true)
+        .modelContainer(for: [JournalEntry.self, SessionRatingEntry.self, GoalsRecord.self, TrialCheckEntry.self], inMemory: true)
         .frame(width: 900, height: 900)
 }

@@ -16,7 +16,7 @@ final class DashboardViewModel {
     var sourceName: String { source.name }
 
     private var source: any HealthDataSource
-    private let targets: Targets
+    private(set) var targets: Targets
     private var days: [DailyMetrics] = []
     /// Aktivitäten der letzten Tage, auch für die Session-RPE im Journal.
     private(set) var activities: [Activity] = []
@@ -62,11 +62,18 @@ final class DashboardViewModel {
 
     /// Nur die Kachel-Berechnung neu ausführen, wenn sich lokale Daten ändern
     /// („Kein Saft“, Journal, Session-RPE). Fehlende Argumente bleiben unverändert.
-    func update(noJuiceDays: Set<Date>? = nil, journal: [JournalDay]? = nil, ratings: [SessionRating]? = nil, now: Date = Date()) {
+    func update(noJuiceDays: Set<Date>? = nil, journal: [JournalDay]? = nil, ratings: [SessionRating]? = nil, targets: Targets? = nil, now: Date = Date()) {
+        if let targets { self.targets = targets }
         if let noJuiceDays { self.noJuiceDays = noJuiceDays }
         if let journal { self.journal = journal }
         if let ratings { self.ratings = ratings }
         rebuild(now: now)
+    }
+
+    /// Aktueller 7-Tage-Schnitt des Gewichts (für die Tempo-Prüfung in den Zielen).
+    func currentWeightAverage(now: Date = Date()) -> Double? {
+        let samples = days.compactMap { day in day.weightKg.map { DatedValue(date: day.date, value: $0) } }
+        return WeightAnalysis.trend(samples: samples, on: calendar.startOfDay(for: now), goalKg: targets.goalWeightKg, calendar: calendar)?.currentAverage
     }
 
     private func rebuild(now: Date) {

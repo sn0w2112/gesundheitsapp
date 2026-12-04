@@ -12,6 +12,8 @@ public struct BLSDatabase: FoodMatching {
     public let foods: [FoodItem]
     private let byCode: [String: FoodItem]
     private let searchKeys: [String]
+    /// Gleicher Schlüssel ohne Leerzeichen, damit „Haferflocken“ auch „Hafer Flocken“ findet.
+    private let compactKeys: [String]
 
     public init(foods: [FoodItem]) {
         self.foods = foods
@@ -19,6 +21,7 @@ public struct BLSDatabase: FoodMatching {
         for food in foods { if case let .bls(code) = food.source { byCode[code] = food } }
         self.byCode = byCode
         self.searchKeys = foods.map { Self.normalize($0.name) }
+        self.compactKeys = searchKeys.map { $0.replacingOccurrences(of: " ", with: "") }
     }
 
     /// Liest die mitgelieferte CSV: `code;name;kcal;protein;carbs;fat;fiber`, Dezimalpunkt, leer = unbekannt.
@@ -61,9 +64,10 @@ public struct BLSDatabase: FoodMatching {
         guard !tokens.isEmpty else { return [] }
         let full = tokens.joined(separator: " ")
         var hits: [(score: Int, length: Int, index: Int)] = []
-        for (index, key) in searchKeys.enumerated() where tokens.allSatisfy({ key.contains($0) }) {
+        for (index, key) in searchKeys.enumerated() where tokens.allSatisfy({ key.contains($0) || compactKeys[index].contains($0) }) {
             var score = 0
-            if key.hasPrefix(full) { score += 4 }
+            if compactKeys[index] == tokens.joined() { score += 8 }
+            if key.hasPrefix(full) || compactKeys[index].hasPrefix(tokens.joined()) { score += 4 }
             if key.split(separator: " ").first.map({ $0.hasPrefix(tokens[0]) }) == true { score += 2 }
             if tokens.allSatisfy({ t in key.split(separator: " ").contains { $0 == Substring(t) } }) { score += 1 }
             hits.append((score, key.count, index))

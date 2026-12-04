@@ -249,3 +249,17 @@ final class NutritionTests: XCTestCase {
         XCTAssertNil(try OpenFoodFactsClient.parseProduct(Data(#"{"status":0,"status_verbose":"product not found"}"#.utf8)))
     }
 }
+
+final class NutritionHistoryTests: XCTestCase {
+    func testAveragePerLoggedDayForBreakfastAndSnacks() {
+        let today = day(2026, 12, 4)
+        func entry(_ offset: Int, _ meal: Meal, _ kcal: Double) -> FoodLogItem {
+            FoodLogItem(day: shifted(today, days: offset), meal: meal, name: "x", grams: 100, per100g: Nutrients(kcal: kcal, proteinG: 10), source: .manual)
+        }
+        let items = [entry(-1, .breakfast, 400), entry(-1, .dinner, 900), entry(-2, .snack, 200), entry(-3, .lunch, 700),
+                     entry(0, .breakfast, 999), entry(-20, .breakfast, 999)]
+        let result = items.averagePerLoggedDay(meals: [.breakfast, .snack], before: today, calendar: berlin)
+        XCTAssertEqual(result.loggedDays, 3)
+        XCTAssertEqual(result.average.kcal, 200, accuracy: 0.001) // (400 + 200) / 3
+    }
+}

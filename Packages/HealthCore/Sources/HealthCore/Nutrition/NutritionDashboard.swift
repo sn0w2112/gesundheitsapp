@@ -47,3 +47,18 @@ public enum NutritionDashboard {
         return NutritionEvaluation.tile(today: result, lastDays: past)
     }
 }
+
+public extension Array where Element == FoodLogItem {
+    /// Ø je erfasstem Tag für bestimmte Mahlzeiten in den `days` Tagen vor `day` (ohne `day`).
+    /// Gezählt werden nur Tage mit mindestens einem Eintrag (egal welcher Mahlzeit), damit Tage ohne Erfassung
+    /// den Schnitt nicht drücken. Für das Budget Mittag+Abend im Wochenplan (Schritt 7).
+    func averagePerLoggedDay(meals: Set<Meal>, days: Int = 14, before day: Date, calendar: Calendar = .germanWeek) -> (average: Nutrients, loggedDays: Int) {
+        let end = calendar.startOfDay(for: day)
+        guard let start = calendar.date(byAdding: .day, value: -days, to: end) else { return (.zero, 0) }
+        let window = filter { let d = calendar.startOfDay(for: $0.day); return d >= start && d < end }
+        let loggedDays = Set(window.map { calendar.startOfDay(for: $0.day) }).count
+        guard loggedDays > 0 else { return (.zero, 0) }
+        let total = window.filter { meals.contains($0.meal) }.totalNutrients
+        return (total.multiplied(by: 1 / Double(loggedDays)), loggedDays)
+    }
+}

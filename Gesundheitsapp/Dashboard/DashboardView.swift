@@ -121,6 +121,6 @@ struct DashboardView: View {
 
 #Preview {
     DashboardView(viewModel: DashboardViewModel(source: TestDataSource()))
-        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self, GoalsRecord.self, TrialCheckEntry.self], inMemory: true)
+        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self, GoalsRecord.self, TrialCheckEntry.self, FoodLogEntry.self, FavoriteFood.self], inMemory: true)
         .frame(width: 1100, height: 780)
 }

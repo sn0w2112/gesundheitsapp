@@ -4,8 +4,9 @@ import HealthCore
 
 @main
 struct GesundheitsappApp: App {
-    /// Datenquelle des Dashboards. Für Schritt 2 wird hier die Garmin-Quelle eingesetzt.
-    @State private var dashboard = DashboardViewModel(source: TestDataSource())
+    /// Datenquelle des Dashboards: Garmin, sobald ein API-Key im Schlüsselbund liegt, sonst Testdaten.
+    /// Umschalten zur Laufzeit über „Garmin verbinden“ in der Symbolleiste.
+    @State private var dashboard = DashboardViewModel(source: DataSourceFactory.makeCurrent())
 
     var body: some Scene {
         WindowGroup {

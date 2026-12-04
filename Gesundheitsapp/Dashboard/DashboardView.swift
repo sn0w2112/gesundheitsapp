@@ -7,11 +7,16 @@ struct DashboardView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \HabitEntry.day) private var habits: [HabitEntry]
+    @Query(sort: \JournalEntry.day) private var journalEntries: [JournalEntry]
+    @Query(sort: \SessionRatingEntry.start) private var ratingEntries: [SessionRatingEntry]
     @State private var showsGarminSettings = false
 
     private var noJuiceDays: Set<Date> {
         Set(habits.filter(\.noJuice).map(\.day))
     }
+
+    private var journal: [JournalDay] { journalEntries.map(\.journalDay) }
+    private var ratings: [SessionRating] { ratingEntries.map(\.rating) }
 
     private let columns = [GridItem(.adaptive(minimum: 250), spacing: 16)]
 
@@ -70,7 +75,7 @@ struct DashboardView: View {
             GarminSettingsView(viewModel: viewModel)
         }
         .task {
-            viewModel.update(noJuiceDays: noJuiceDays)
+            viewModel.update(noJuiceDays: noJuiceDays, journal: journal, ratings: ratings)
             // Beim Tab-Wechsel nicht jedes Mal neu abrufen, nur beim ersten Erscheinen.
             if viewModel.lastUpdated == nil {
                 await viewModel.refresh()
@@ -78,6 +83,12 @@ struct DashboardView: View {
         }
         .onChange(of: noJuiceDays) { _, newValue in
             viewModel.update(noJuiceDays: newValue)
+        }
+        .onChange(of: journal) { _, newValue in
+            viewModel.update(journal: newValue)
+        }
+        .onChange(of: ratings) { _, newValue in
+            viewModel.update(ratings: newValue)
         }
     }
 
@@ -110,6 +121,6 @@ struct DashboardView: View {
 
 #Preview {
     DashboardView(viewModel: DashboardViewModel(source: TestDataSource()))
-        .modelContainer(for: HabitEntry.self, inMemory: true)
+        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self], inMemory: true)
         .frame(width: 1100, height: 780)
 }

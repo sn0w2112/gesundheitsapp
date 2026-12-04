@@ -84,15 +84,44 @@ final class DashboardBuilderTests: XCTestCase {
         XCTAssertEqual(noJuice.detail, "Diese Woche 3 von 5 Tagen")
     }
 
-    func testLoadFocusShortage() {
+    func testLoadFocusOwnDistributionAndGarminComparison() {
         let focus = LoadFocus(
             lowAerobic: .init(load: 430, targetRange: 300...620),
             highAerobic: .init(load: 160, targetRange: 210...470),
             anaerobic: .init(load: 45, targetRange: 0...160)
         )
-        let tile = tile(.loadFocus, DashboardBuilder.build(DashboardInput(today: today, days: [], activities: [], loadFocus: focus, calendar: berlin)))
-        XCTAssertEqual(tile.value, "Mangel: Hoch aerob")
-        XCTAssertEqual(tile.detail, "Niedrig aerob 430 · Hoch aerob 160 · Anaerob 45")
-        XCTAssertEqual(tile.status, .caution)
+        let few = tile(.loadFocus, DashboardBuilder.build(DashboardInput(today: today, days: [], activities: [], loadFocus: focus, calendar: berlin)))
+        XCTAssertEqual(few.value, "–")
+        XCTAssertEqual(few.status, .neutral)
+        XCTAssertTrue(few.explanation?.notes.contains { $0.hasPrefix("Garmin zum Vergleich") } ?? false)
+
+        let ratings = [
+            SessionRating(id: "1", start: day(2026, 12, 1, hour: 18), type: .indoorCycling, durationMinutes: 60, rpe: 7),
+            SessionRating(id: "2", start: day(2026, 12, 2, hour: 18), type: .running, durationMinutes: 40, rpe: 8),
+            SessionRating(id: "3", start: day(2026, 12, 3, hour: 18), type: .indoorCycling, durationMinutes: 60, rpe: 3)
+        ]
+        let hard = tile(.loadFocus, DashboardBuilder.build(DashboardInput(today: today, days: [], activities: [], loadFocus: nil, ratings: ratings, calendar: berlin)))
+        XCTAssertEqual(hard.value, "Zu viel Intensität")
+        XCTAssertEqual(hard.status, .caution)
+        XCTAssertTrue(hard.detail.hasPrefix("Locker 38 % · Mittel 0 % · Hart 63 %"), hard.detail)
+    }
+
+    func testReadinessTileShowsColorTriggerAndSignals() {
+        let start = berlin.startOfDay(for: today)
+        let days = week { index in DailyMetrics(date: shifted(start, days: -index), sleepSeconds: 8 * 3600) }
+        let journal = [JournalDay(date: shifted(start, days: -1), illness: .belowNeckOrSystemic)]
+        let tile = tile(.readiness, DashboardBuilder.build(DashboardInput(today: today, days: days, activities: [], loadFocus: nil, journal: journal, calendar: berlin)))
+        XCTAssertEqual(tile.value, "Rot")
+        XCTAssertEqual(tile.status, .alert)
+        XCTAssertTrue(tile.detail.contains("Auslöser: Krankheit"), tile.detail)
+        XCTAssertEqual(tile.explanation?.lines.map(\.title), ["Krankheit", "HRV-Trend", "Ruhepuls", "Schlaf", "Hooper-Index", "Form"])
+    }
+
+    func testTrainingLoadTileWarmup() {
+        let ratings = [SessionRating(id: "1", start: day(2026, 12, 3, hour: 18), type: .indoorCycling, durationMinutes: 60, rpe: 4)]
+        let tile = tile(.trainingLoad, DashboardBuilder.build(DashboardInput(today: today, days: [], activities: [], loadFocus: nil, ratings: ratings, calendar: berlin)))
+        XCTAssertEqual(tile.status, .neutral)
+        XCTAssertTrue(tile.detail.contains("Anlaufphase: 2 von 28 Tagen"), tile.detail)
+        XCTAssertTrue(tile.value.hasPrefix("Form "))
     }
 }

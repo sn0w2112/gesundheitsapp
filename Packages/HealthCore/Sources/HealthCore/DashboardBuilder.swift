@@ -7,6 +7,10 @@ public struct DashboardInput: Sendable {
     public var loadFocus: LoadFocus?
     /// Tage (Tagesbeginn), an denen „Kein Saft“ abgehakt wurde.
     public var noJuiceDays: Set<Date>
+    /// Journal (Hooper, Krankheit, Alkohol) für die Tagesampel.
+    public var journal: [JournalDay]
+    /// Session-RPE aller bewerteten Einheiten für Belastung und Belastungsfokus.
+    public var ratings: [SessionRating]
     public var targets: Targets
     public var calendar: Calendar
 
@@ -16,6 +20,8 @@ public struct DashboardInput: Sendable {
         activities: [Activity],
         loadFocus: LoadFocus?,
         noJuiceDays: Set<Date> = [],
+        journal: [JournalDay] = [],
+        ratings: [SessionRating] = [],
         targets: Targets = .standard,
         calendar: Calendar = .germanWeek
     ) {
@@ -24,6 +30,8 @@ public struct DashboardInput: Sendable {
         self.activities = activities
         self.loadFocus = loadFocus
         self.noJuiceDays = noJuiceDays
+        self.journal = journal
+        self.ratings = ratings
         self.targets = targets
         self.calendar = calendar
     }
@@ -31,14 +39,15 @@ public struct DashboardInput: Sendable {
 
 /// Baut aus Rohdaten die Dashboard-Kacheln. Reine Funktion, unabhängig von der Datenquelle.
 public enum DashboardBuilder {
-    /// Wie viele Tage Daten das Dashboard braucht (Gewicht: zwei 7-Tage-Fenster).
-    public static let requiredHistoryDays = 14
+    /// Wie viele Tage Daten das Dashboard braucht: HRV-Normalband 60 Tage + 7-Tage-Mittel,
+    /// Fitness (42-Tage-Mittel) läuft ohnehin aus der lokal gespeicherten Session-RPE.
+    public static let requiredHistoryDays = 90
 
     public static func build(_ input: DashboardInput) -> [DashboardTile] {
         let context = Context(input)
         return [
-            sleep(context), hrv(context), restingHeartRate(context), steps(context), trainer(context),
-            weight(context), hydration(context), noJuice(context), readiness(context), loadFocus(context)
+            readiness(context), sleep(context), hrv(context), restingHeartRate(context), steps(context), trainer(context),
+            weight(context), hydration(context), noJuice(context), trainingLoad(context), loadFocus(context)
         ]
     }
 
@@ -50,6 +59,8 @@ public enum DashboardBuilder {
         let today: Date
         let targets: Targets
         let todayMetrics: DailyMetrics?
+        /// Alle Tageswerte nach Tagesbeginn.
+        let byDay: [Date: DailyMetrics]
         /// Heute und die 6 Tage davor.
         let last7: [DailyMetrics]
         /// Die 7 Tage vor heute (ohne heute), z. B. als Basiswert.
@@ -66,6 +77,7 @@ public enum DashboardBuilder {
             func days(_ offsets: ClosedRange<Int>) -> [DailyMetrics] {
                 offsets.compactMap { cal.date(byAdding: .day, value: -$0, to: today).flatMap { byDay[$0] } }
             }
+            self.byDay = byDay
             todayMetrics = byDay[today]
             last7 = days(0...6)
             previous7 = days(1...7)
@@ -113,16 +125,21 @@ public enum DashboardBuilder {
         )
     }
 
-    /// Faustregel bis zur eigenen Ampel (Modul 4): ≥ 5 Schläge über dem 7-Tage-Basiswert ist auffällig.
+    /// Basis = Mittel der 30 Vortage (wie in der Tagesampel). Solange dafür zu wenige Werte vorliegen,
+    /// gilt ersatzweise der 7-Tage-Schnitt. ≥ +5 Schläge zählen in der Ampel als gelbes Signal.
     static func restingHeartRate(_ c: Context) -> DashboardTile {
         let current = c.todayMetrics?.restingHeartRate
-        let baseline = Statistics.mean(c.previous7.compactMap { $0.restingHeartRate.map(Double.init) })
-        var detail = "Basis 7 Tage \(baseline.map { "\(Int($0.rounded())) bpm" } ?? "–")"
+        let values30 = (1...DailyReadiness.restingBaselineDays).compactMap { offset in
+            c.calendar.date(byAdding: .day, value: -offset, to: c.today).flatMap { c.byDay[$0]?.restingHeartRate.map(Double.init) }
+        }
+        let uses30 = values30.count >= DailyReadiness.restingBaselineMinimumValues
+        let baseline = uses30 ? Statistics.mean(values30) : Statistics.mean(c.previous7.compactMap { $0.restingHeartRate.map(Double.init) })
+        var detail = "Basis \(uses30 ? "30" : "7") Tage \(baseline.map { "\(Int($0.rounded())) bpm" } ?? "–")"
         var status = TileStatus.neutral
         if let current, let baseline {
             let delta = current - Int(baseline.rounded())
             detail += " · \(GermanFormat.signedInteger(delta))"
-            status = delta >= 5 ? .alert : (delta >= 3 ? .caution : .good)
+            status = delta >= DailyReadiness.restingWarningDelta ? .alert : (delta >= 3 ? .caution : .good)
         }
         return DashboardTile(
             id: .restingHeartRate, title: "Ruhepuls", symbol: "heart.fill",
@@ -241,46 +258,110 @@ public enum DashboardBuilder {
     }
 
     static func readiness(_ c: Context) -> DashboardTile {
-        guard let score = c.todayMetrics?.trainingReadiness else {
-            return DashboardTile(id: .readiness, title: "Trainingsbereitschaft", symbol: "gauge.with.dots.needle.67percent",
-                                 value: "–", detail: "Garmin gibt den Wert nicht frei · eigene Berechnung folgt (Schritt 4)", status: .neutral)
-        }
-        let level = ReadinessLevel(score: score)
+        let assessment = DailyReadiness.assess(ReadinessInput(
+            today: c.today, days: c.input.days, journal: c.input.journal,
+            ratings: c.input.ratings, activities: c.input.activities, calendar: c.calendar
+        ))
         let status: TileStatus
-        switch level {
-        case .high, .prime: status = .good
-        case .moderate: status = .neutral
-        case .low: status = .caution
-        case .poor: status = .alert
+        switch assessment.color {
+        case .green: status = .good
+        case .yellowGreen: status = .mild
+        case .yellow: status = .caution
+        case .red: status = .alert
+        case .unknown: status = .neutral
         }
+        var notes = assessment.notes
+        if let score = c.todayMetrics?.trainingReadiness {
+            notes.append("Garmin-Trainingsbereitschaft zum Vergleich: \(score) (\(ReadinessLevel(score: score).displayName)). Formel nicht offengelegt, steuert nicht.")
+        }
+        let lines = assessment.signals.map { signal in
+            TileExplanation.Line(
+                title: signal.kind.displayName, value: signal.value, text: signal.explanation,
+                status: signal.level.tileStatus, source: signal.kind.source
+            )
+        }
+        let rule = "Krankheit unter dem Hals → Rot. HRV-Trend unter dem Band und Ruhepuls ≥ +5 → Rot. Sonst: 0 gelbe Signale = Grün, 1 = Gelb-Grün, ≥ 2 = Gelb."
         return DashboardTile(
-            id: .readiness, title: "Trainingsbereitschaft", symbol: "gauge.with.dots.needle.67percent",
-            value: "\(score)", detail: "\(level.displayName) · Garmin-Wert, nur zum Vergleich",
-            progress: Double(min(max(score, 0), 100)) / 100, status: status
+            id: .readiness, title: "Tagesampel", symbol: "light.beacon.max.fill",
+            value: assessment.color.displayName,
+            detail: "\(assessment.color.advice)\n\(assessment.trigger)",
+            status: status,
+            explanation: TileExplanation(summary: rule, lines: lines, notes: notes)
+        )
+    }
+
+    static func trainingLoad(_ c: Context) -> DashboardTile {
+        let title = "Belastung (Form)"
+        let symbol = "chart.line.uptrend.xyaxis"
+        let summary = "Last je Einheit = Session-RPE × Minuten (Foster et al. 2001). Fitness = 42-Tage-Mittel, Ermüdung = 7-Tage-Mittel der Tageslast, Form = Fitness − Ermüdung (Banister 1975, TrainingPeaks PMC). Das Acute:Chronic-Verhältnis wird bewusst nicht als Regel genutzt (Impellizzeri et al. 2020)."
+        guard let load = TrainingLoad.status(c.input.ratings, on: c.today, calendar: c.calendar) else {
+            return DashboardTile(id: .trainingLoad, title: title, symbol: symbol, value: "–",
+                                 detail: "Noch keine Einheit mit Session-RPE · im Journal bewerten",
+                                 status: .neutral, explanation: TileExplanation(summary: summary))
+        }
+        let status: TileStatus = load.isWarmingUp ? .neutral : (load.isFatigueHigh ? .caution : .good)
+        var detail = "Fitness \(Int(load.fitness.rounded())) · Ermüdung \(Int(load.fatigue.rounded())) · 7 Tage \(GermanFormat.integer(load.last7DaysLoad)) AU"
+        if load.isWarmingUp {
+            detail += "\nAnlaufphase: \(load.daysOfData) von \(TrainingLoad.minimumDays) Tagen"
+        } else if load.isFatigueHigh {
+            detail += "\nErmüdung > 30 % über Fitness"
+        }
+        let weekStart = c.calendar.date(byAdding: .day, value: -6, to: c.today) ?? c.today
+        let unrated = JournalEvaluation.unratedActivities(c.input.activities, ratings: c.input.ratings, since: weekStart, until: c.input.today)
+        var notes: [String] = []
+        if !unrated.isEmpty {
+            notes.append("\(unrated.count) \(unrated.count == 1 ? "Einheit" : "Einheiten") der letzten 7 Tage ohne Session-RPE: fehlen in der Last.")
+        }
+        notes.append("Last heute bisher: \(GermanFormat.integer(load.todayLoad)) AU. Fitness und Ermüdung zeigen den Stand von gestern Abend.")
+        return DashboardTile(
+            id: .trainingLoad, title: title, symbol: symbol,
+            value: "Form \(GermanFormat.signedInteger(Int(load.form.rounded())))",
+            detail: detail, status: status,
+            explanation: TileExplanation(summary: summary, notes: notes)
         )
     }
 
     static func loadFocus(_ c: Context) -> DashboardTile {
-        guard let focus = c.input.loadFocus else {
-            return DashboardTile(id: .loadFocus, title: "Belastungsfokus (4 Wochen)", symbol: "chart.bar.fill",
-                                 value: "–", detail: "Garmin gibt den Wert nicht frei · eigene Berechnung folgt (Schritt 4)", status: .neutral)
+        let title = "Belastungsfokus (4 Wochen)"
+        let symbol = "chart.bar.fill"
+        let distribution = IntensityDistribution.compute(ratings: c.input.ratings, activities: c.input.activities, on: c.today, calendar: c.calendar)
+        let summary = "Ausdauerminuten (Rad, Laufen, Schwimmen) der letzten 28 Tage nach Session-RPE: 1–4 locker, 5–6 mittel, 7–10 hart (Seiler & Kjerland 2006). Ziel: mindestens 75 % locker (Seiler 2010, ca. 80/20)."
+        var notes: [String] = []
+        if distribution.unratedSessions > 0 {
+            notes.append("\(distribution.unratedSessions) Ausdauer-\(distribution.unratedSessions == 1 ? "Einheit" : "Einheiten") ohne Session-RPE fehlen.")
         }
-        let value: String
-        let status: TileStatus
-        if let shortage = focus.shortages.first {
-            value = "Mangel: \(shortage.displayName)"
-            status = .caution
-        } else if let excess = focus.excesses.first {
-            value = "Zu viel: \(excess.displayName)"
-            status = .caution
-        } else {
-            value = "Ausgewogen"
-            status = .good
+        if let focus = c.input.loadFocus {
+            let garmin = LoadFocus.Category.allCases.map { "\($0.displayName) \(Int(focus.value(for: $0).load.rounded()))" }.joined(separator: " · ")
+            notes.append("Garmin zum Vergleich: \(garmin).")
         }
-        let detail = LoadFocus.Category.allCases
-            .map { "\($0.displayName) \(Int(focus.value(for: $0).load.rounded()))" }
-            .joined(separator: " · ")
-        return DashboardTile(id: .loadFocus, title: "Belastungsfokus (4 Wochen)", symbol: "chart.bar.fill",
-                             value: value, detail: detail, status: status)
+        guard distribution.hasEnoughData else {
+            return DashboardTile(id: .loadFocus, title: title, symbol: symbol, value: "–",
+                                 detail: "Ab \(IntensityDistribution.minimumSessions) bewerteten Ausdauer-Einheiten (bisher \(distribution.sessions))",
+                                 status: .neutral, explanation: TileExplanation(summary: summary, notes: notes))
+        }
+        let easy = distribution.share(.easy)
+        let percent = { (share: Double) in "\(Int((share * 100).rounded())) %" }
+        let detail = IntensityDistribution.Zone.allCases
+            .map { "\($0.displayName) \(percent(distribution.share($0)))" }
+            .joined(separator: " · ") + "\n\(GermanFormat.integer(distribution.totalMinutes)) min in \(distribution.sessions) Einheiten"
+        return DashboardTile(
+            id: .loadFocus, title: title, symbol: symbol,
+            value: distribution.meetsTarget ? "Ausgewogen" : "Zu viel Intensität",
+            detail: detail,
+            progress: min(easy / IntensityDistribution.easyShareTarget, 1),
+            status: distribution.meetsTarget ? .good : .caution,
+            explanation: TileExplanation(summary: summary, notes: notes)
+        )
+    }
+}
+
+extension ReadinessSignal.Level {
+    var tileStatus: TileStatus {
+        switch self {
+        case .unavailable: return .neutral
+        case .ok: return .good
+        case .warning: return .caution
+        case .critical: return .alert
+        }
     }
 }

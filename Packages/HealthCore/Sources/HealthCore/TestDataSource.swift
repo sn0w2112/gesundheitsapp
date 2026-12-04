@@ -4,7 +4,7 @@ import Foundation
 /// Wird ersetzt durch die Garmin-Anbindung (Bauplan Schritt 2), ohne dass sich das Dashboard ändert.
 public struct TestDataSource: HealthDataSource {
     public let name = "Testdaten"
-    public static let historyDays = 56
+    public static let historyDays = 120
 
     private let metrics: [DailyMetrics]
     private let allActivities: [Activity]
@@ -36,8 +36,8 @@ public struct TestDataSource: HealthDataSource {
                 hrvStatus: hrv < 43 ? .unbalanced : .balanced,
                 restingHeartRate: Int(restingHR),
                 steps: Int(steps),
-                // Abnahme von ca. 0,5 kg/Woche; an jedem 6. Tag fehlt die Messung.
-                weightKg: index % 6 == 4 ? nil : ((95.0 - Double(index) * 0.075 + weightNoise) * 10).rounded() / 10,
+                // Abnahme von ca. 0,5 kg/Woche, heute ca. 91 kg; an jedem 6. Tag fehlt die Messung.
+                weightKg: index % 6 == 4 ? nil : ((91.0 + Double(Self.historyDays - 1 - index) * 0.075 + weightNoise) * 10).rounded() / 10,
                 hydrationMl: Int(hydration / 50) * 50,
                 trainingReadiness: Int(readiness),
                 stressAverage: Int(stress)

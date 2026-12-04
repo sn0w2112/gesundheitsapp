@@ -259,3 +259,4 @@ final class RecipeTests: XCTestCase {
         XCTAssertTrue(ClaudePrompt.recipe(profile: profile, existing: []).contains("gesundheitsapp-import"))
     }
 }
+

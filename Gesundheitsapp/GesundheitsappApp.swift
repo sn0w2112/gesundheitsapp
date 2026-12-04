@@ -10,9 +10,9 @@ struct GesundheitsappApp: App {
 
     var body: some Scene {
         WindowGroup {
-            DashboardView(viewModel: dashboard)
+            RootView(dashboard: dashboard)
         }
-        .modelContainer(for: HabitEntry.self)
+        .modelContainer(for: [HabitEntry.self, JournalEntry.self, SessionRatingEntry.self])
         #if os(macOS)
         .defaultSize(width: 1100, height: 780)
         #endif

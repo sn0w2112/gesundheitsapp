@@ -71,7 +71,10 @@ struct DashboardView: View {
         }
         .task {
             viewModel.update(noJuiceDays: noJuiceDays)
-            await viewModel.refresh()
+            // Beim Tab-Wechsel nicht jedes Mal neu abrufen, nur beim ersten Erscheinen.
+            if viewModel.lastUpdated == nil {
+                await viewModel.refresh()
+            }
         }
         .onChange(of: noJuiceDays) { _, newValue in
             viewModel.update(noJuiceDays: newValue)

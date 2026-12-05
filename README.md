@@ -161,3 +161,15 @@ Für das iPhone braucht es später eine (kostenlose) Apple-ID in Xcode.
 
 Jeder Push wird auf GitHub automatisch gebaut und getestet (Reiter *Actions*):
 Logik-Tests unter Linux, App-Build und Tests auf einem Mac-Runner.
+
+## Stand: Schritt 7 – Rezeptimport, Wochenplan, Einkaufsliste
+
+Reiter **Küche** mit Wochenplan, Einkaufsliste, Rezepten und Vorlieben. Rezepte und Wochenpläne erstellt Claude im Chat
+als JSON-Importdatei; die App kopiert dafür fertige Anfragen in die Zwischenablage und liest die Antwort wieder ein.
+Anleitung und Format: [Docs/Rezeptimport.md](Docs/Rezeptimport.md).
+
+| Teil | Regel | Grundlage |
+|---|---|---|
+| Tagesbilanz im Plan | Mittag + Abend + Ø Frühstück/Snacks gegen Tagesziel, ±10 % kcal, Eiweiß ≥ 90 % | Eiweiß ≈ 1,6 g/kg (Morton et al. 2018) |
+| Portionen | je Mahlzeit wählbar, Standard aus den Vorlieben (mittags nur ich, abends Haushalt) | Entscheidung 04.12.2026 |
+| Nährwerte | BLS 4.0 über Zutaten, Lücken aus Claudes Schätzung | |

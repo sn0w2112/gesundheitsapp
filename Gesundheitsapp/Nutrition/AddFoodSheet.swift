@@ -10,7 +10,9 @@ struct AddFoodSheet: View {
     let onDone: () -> Void
 
     enum Source: String, CaseIterable, Identifiable {
-        case favorites = "Favoriten", bls = "Grundlebensmittel (BLS)", openFoodFacts = "Markenprodukt", manual = "Eigene Angabe"
+        // Kurze Namen: macOS macht alle Segmente so breit wie das längste. Mit „Grundlebensmittel (BLS)“
+        // war die Leiste breiter als das Fenster und hat es nach links aus dem Bild geschoben.
+        case favorites = "Favoriten", bls = "Lebensmittel", openFoodFacts = "Markenprodukt", manual = "Eigene Angabe"
         var id: String { rawValue }
     }
 
@@ -52,6 +54,7 @@ struct AddFoodSheet: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .frame(maxWidth: .infinity)
             .onChange(of: source) { _, _ in results = []; message = nil; selected = nil }
 
             if let selected {
@@ -59,7 +62,7 @@ struct AddFoodSheet: View {
             } else {
                 switch source {
                 case .favorites: favoritesList
-                case .bls: searchList(prompt: "z. B. Haferflocken, Banane, Hähnchenbrust")
+                case .bls: searchList(prompt: "Grundlebensmittel (BLS), z. B. Haferflocken, Banane")
                 case .openFoodFacts: searchList(prompt: "Produktname oder Barcode (EAN)")
                 case .manual: manualForm
                 }

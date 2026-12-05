@@ -71,7 +71,9 @@ struct AddFoodSheet: View {
             }
         }
         .padding(20)
-        .frame(minWidth: 620, minHeight: 520)
+        // Feste Größe: Mit nur minWidth nahm macOS die (kleinere) Idealbreite der Liste,
+        // das Blatt wurde schmaler als der Inhalt und links/rechts abgeschnitten.
+        .frame(width: 720, height: 600)
     }
 
     // MARK: Listen

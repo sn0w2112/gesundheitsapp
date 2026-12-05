@@ -76,6 +76,6 @@ struct ImportSheet: View {
                 }
             }
         }
-        .frame(minWidth: 520, minHeight: 420)
+        .frame(minWidth: 560, idealWidth: 640, minHeight: 460, idealHeight: 540)
     }
 }

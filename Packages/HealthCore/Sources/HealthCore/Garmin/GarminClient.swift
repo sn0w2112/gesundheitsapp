@@ -78,6 +78,9 @@ public actor GarminClient {
     private let transport: any HTTPTransport
     private let now: @Sendable () -> Date
     private var token: (value: String, expiresAt: Date)?
+    /// Laufender Token-Tausch. Viele parallele Abrufe (z. B. 28-Tage-Abschnitte beim Start) teilen sich
+    /// diesen einen Tausch, damit der Key nur einmal aus dem Schlüsselbund gelesen wird.
+    private var pendingToken: Task<String, Error>?
 
     /// - Parameter apiKey: Liefert den Key bei Bedarf (in der App: aus dem Schlüsselbund).
     public init(
@@ -133,6 +136,16 @@ public actor GarminClient {
         if !forceRefresh, let token, token.expiresAt.timeIntervalSince(now()) > Self.refreshMargin {
             return token.value
         }
+        if let pendingToken {
+            return try await pendingToken.value
+        }
+        let task = Task { try await self.fetchToken() }
+        pendingToken = task
+        defer { pendingToken = nil }
+        return try await task.value
+    }
+
+    private func fetchToken() async throws -> String {
         guard let key = try apiKey()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty else {
             throw GarminError.missingAPIKey
         }

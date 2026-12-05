@@ -16,6 +16,8 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     var routes: [(String, Int, String)] = []
     /// Anzahl der Antworten mit 401, bevor Daten kommen.
     var unauthorizedResponses = 0
+    /// Künstliche Wartezeit je Anfrage, damit parallele Abrufe sich wirklich überlappen.
+    var delayNanoseconds: UInt64 = 0
 
     var requests: [URLRequest] { locked { _requests } }
     var tokenRequestCount: Int { locked { tokenCalls } }
@@ -28,6 +30,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if delayNanoseconds > 0 { try await Task.sleep(nanoseconds: delayNanoseconds) }
         let (status, body) = respond(to: request)
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         return (Data(body.utf8), response)
@@ -79,6 +82,22 @@ final class GarminClientTests: XCTestCase {
         _ = try await client.get("/x")
         _ = try await client.get("/x")
         XCTAssertEqual(transport.tokenRequestCount, 1)
+    }
+
+    /// Beim App-Start laufen viele Abrufe parallel. Sie dürfen den Key nur einmal lesen
+    /// (jedes Lesen kann unter macOS eine Schlüsselbund-Abfrage auslösen).
+    func testParallelRequestsShareOneTokenExchangeAndOneKeyRead() async throws {
+        let transport = StubTransport()
+        transport.routes = [("/x", 200, "{}")]
+        transport.delayNanoseconds = 50_000_000
+        let reads = KeyReadCounter()
+        let client = GarminClient(apiKey: { reads.increment(); return "k" }, transport: transport)
+        try await withThrowingTaskGroup(of: Data.self) { group in
+            for _ in 0..<10 { group.addTask { try await client.get("/x") } }
+            for try await _ in group {}
+        }
+        XCTAssertEqual(transport.tokenRequestCount, 1)
+        XCTAssertEqual(reads.count, 1)
     }
 
     func testExpiringTokenIsRenewed() async throws {
@@ -314,4 +333,11 @@ final class GarminDataSourceTests: XCTestCase {
             XCTAssertEqual(error as? GarminError, .apiKeyRejected)
         }
     }
+}
+
+final class KeyReadCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+    func increment() { lock.lock(); value += 1; lock.unlock() }
 }
